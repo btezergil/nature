@@ -1,6 +1,7 @@
 (ns nature.runner
   (:require [doo.runner :refer-macros [doo-tests]]
             [nature.core-test]
+            [nature.selection-test]
             [nature.coevolution-test]
             [nature.panel-test]
             [nature.credit-test]
@@ -15,6 +16,7 @@
 
 
 (doo-tests 'nature.core-test
+           'nature.selection-test
            'nature.coevolution-test
            'nature.panel-test
            'nature.credit-test

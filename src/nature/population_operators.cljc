@@ -1,7 +1,8 @@
 (ns nature.population-operators
   "Functions that span or operate against entire populations"
   (:require [cljx-sampling.core :as rnd]
-            [nature.initialization-operators :as io]))
+            [nature.initialization-operators :as io]
+            [nature.selection :as selection]))
 
 (defn keep-elite
   "Find the top `number-to-keep` individuals in `population`, and increment their ages by 1"
@@ -16,23 +17,28 @@
   ([population total-retrieved replace?]
    (take total-retrieved (rnd/sample population :weigh :fitness-score :replace replace?))))
 
+(defn- offspring
+  [population number-needed binary-operator-set unary-operator-set settings]
+  (when (pos? number-needed)
+    (let [select-pair (if (= :fitness-proportional (get settings :selection-scheme :fitness-proportional))
+                        #(weighted-selection-of-population population 2)
+                        (let [draw (selection/parent-draw population settings)]
+                          #(vector (draw) (draw))))
+          binary-pop (repeatedly number-needed #((rand-nth binary-operator-set) (select-pair)))]
+      (#?(:clj pmap :cljs map)
+       #((rand-nth unary-operator-set) %) binary-pop))))
+
 (defn advance-generation
-  "Apply the functions in `binary-operator-set` until a sufficiently large population is built.
-   Then apply functions in `unary-operator-set` to the result.
-   Optionally, include a map of `settings` to guide overall behavior.
-   If the `:carry-over` setting is added, the elite member `n` of the prior generation will be advanced to the next generation."
+  "Create offspring, carry over elites and optionally insert new individuals."
   ([population population-size binary-operator-set unary-operator-set]
-   (let [binary-pop (time (repeatedly population-size #(apply (rand-nth binary-operator-set) [(weighted-selection-of-population population 2)])))]
-     (#?(:clj pmap :cljs map)
-      #(apply (rand-nth unary-operator-set) [%]) binary-pop)))
-
+   (advance-generation population population-size binary-operator-set unary-operator-set {}))
   ([population population-size binary-operator-set unary-operator-set settings]
-   (if (> (:carry-over settings) 0)
-     (concat (advance-generation population (- population-size (:carry-over settings)) binary-operator-set unary-operator-set) (keep-elite population (:carry-over settings)))
-     (advance-generation population population-size binary-operator-set unary-operator-set)))
-
+   (selection/validate-options (count population) settings)
+   (let [carry-over (get settings :carry-over 0)]
+     (concat (offspring population (- population-size carry-over) binary-operator-set unary-operator-set settings)
+             (keep-elite population carry-over))))
   ([population population-size generator-fn fitness-fn binary-operator-set unary-operator-set settings]
-   (let [elites (keep-elite population (:carry-over settings))
-         new-individuals (io/build-population (:insert-new settings) generator-fn fitness-fn)
-         next-gen (advance-generation population (- population-size (+ (:insert-new settings) (:carry-over settings))) binary-operator-set unary-operator-set)]
-     (concat next-gen elites new-individuals))))
+   (let [insert-new (get settings :insert-new 0)
+         next-gen (advance-generation population (- population-size insert-new)
+                                      binary-operator-set unary-operator-set settings)]
+     (concat next-gen (io/build-population insert-new generator-fn fitness-fn)))))

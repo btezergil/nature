@@ -1,4 +1,9 @@
-## v1.5.0 / Unreleased
+## v1.6.0 / Unreleased
+
+* **Add** - Population-wide rank selection and exponential rank tournaments for standard and cooperative parent selection
+* **Add** - Clojure CLI dependency metadata for Git consumers
+
+## v1.5.0
 
 * **Add** - Supplied populations for cooperative continuation with fresh generation-zero scoring in balanced, Cartesian, panel, and oracle modes
 * **Add** - Explicit per-species population refresh counts, stable fitness ranking, preserved survivor identity, fresh newcomer lineage, and cleared fitness

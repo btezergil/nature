@@ -5,7 +5,8 @@
             [nature.panel :as panel]
             [nature.oracle :as oracle]
             [nature.credit :as credit]
-            [nature.panel-selectors :as panel-selectors]))
+            [nature.panel-selectors :as panel-selectors]
+            [nature.selection :as selection]))
 
 (defn- fail
   [message data]
@@ -261,23 +262,26 @@
     genome))
 
 (defn- offspring
-  [population number-needed {:keys [species-id binary-operators unary-operators]}]
+  [population number-needed {:keys [species-id binary-operators unary-operators] :as species}]
   (require-condition (seq binary-operators)
                      "At least one binary operator is required when offspring must be created."
                      {:species-id species-id :offspring-needed number-needed})
-  (loop [children []]
-    (if (>= (count children) number-needed)
-      (subvec (vec children) 0 number-needed)
-      (let [parent-a (weighted-parent population)
-            parent-b (weighted-parent population)
-            operator (rand-nth (vec binary-operators))
-            genomes (child-genomes operator parent-a parent-b species-id)
-            new-children (mapv #(unscored-individual
-                                 (mutate-genome % unary-operators species-id)
-                                 [(:guid parent-a) (:guid parent-b)]
-                                 pp/default-age)
-                               genomes)]
-        (recur (into children new-children))))))
+  (let [draw (if (= :fitness-proportional (get species :selection-scheme :fitness-proportional))
+               #(weighted-parent population)
+               (selection/parent-draw population species))]
+    (loop [children []]
+      (if (>= (count children) number-needed)
+        (subvec (vec children) 0 number-needed)
+        (let [parent-a (draw)
+              parent-b (draw)
+              operator (rand-nth (vec binary-operators))
+              genomes (child-genomes operator parent-a parent-b species-id)
+              new-children (mapv #(unscored-individual
+                                   (mutate-genome % unary-operators species-id)
+                                   [(:guid parent-a) (:guid parent-b)]
+                                   pp/default-age)
+                                 genomes)]
+          (recur (into children new-children)))))))
 
 (defn- advance-population
   [population {:keys [population-size genome-generator carry-over insert-new]
@@ -383,8 +387,11 @@
   (require-condition (and (int? generations) (not (neg? generations)))
                      "The generation count must be a non-negative integer."
                      {:generations generations})
-  (let [species-a (normalize-species species-a)
-        species-b (normalize-species species-b)
+  (let [selection-options (select-keys options [:selection-scheme :tournament-size])
+        species-a (merge (normalize-species species-a) selection-options)
+        species-b (merge (normalize-species species-b) selection-options)
+        _ (selection/validate-options (:population-size species-a) species-a)
+        _ (selection/validate-options (:population-size species-b) species-b)
         id-a (:species-id species-a)
         id-b (:species-id species-b)
         mode (get options :collaboration-mode :balanced)
