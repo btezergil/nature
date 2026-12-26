@@ -21,11 +21,14 @@
   [population tournament?]
   (let [n (count population)
         ordered (sort-by :fitness-score population)]
-    (loop [groups (partition-by :fitness-score ordered)
+    (loop [remaining (seq ordered)
            start 0
            entries []]
-      (if-let [group (first groups)]
-        (let [end (+ start (count group))
+      (if-let [candidate (first remaining)]
+        ;; Use the sort's numeric equality, including ties such as 0 and 0.0.
+        (let [score (:fitness-score candidate)
+              [group remaining] (split-with #(zero? (compare score (:fitness-score %))) remaining)
+              end (+ start (count group))
               weights (map (fn [i]
                              (if tournament?
                                ;; Scale by the highest power to avoid overflow.
@@ -33,7 +36,7 @@
                                (inc i)))
                            (range start end))
               weight (/ (reduce + weights) (count group))]
-          (recur (next groups) end (into entries (map #(vector % weight) group))))
+          (recur remaining end (into entries (map #(vector % weight) group))))
         entries))))
 
 (defn- weighted-draw [entries]

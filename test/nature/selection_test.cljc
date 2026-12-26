@@ -18,15 +18,33 @@
               (is (= (nth members expected) (draw))))))))))
 
 (deftest ties-share-position-weights
-  (let [members (population [0 0 100])
-        ranked (selection/parent-draw members {:selection-scheme :ranked})
-        tournament (selection/parent-draw members {:selection-scheme :ranked-tournament})]
-    (with-redefs [rand-int (constantly 0)]
-      (doseq [[draw boundary] [[ranked 0.25] [tournament (/ 1.5 7)]]]
-        (with-redefs [rand (constantly (- boundary 0.001))]
-          (is (= (first members) (draw))))
-        (with-redefs [rand (constantly (+ boundary 0.001))]
-          (is (= (second members) (draw))))))))
+  (doseq [scores [[0 0] [0 0.0] [0.0 0]]
+          scheme [:ranked :ranked-tournament]
+          best-score [nil 1]]
+    (let [members (population (cond-> scores best-score (conj best-score)))
+          options (cond-> {:selection-scheme scheme}
+                    (= scheme :ranked-tournament) (assoc :tournament-size (count members)))
+          draw (selection/parent-draw members options)
+          total (cond (nil? best-score) 3
+                      (= scheme :ranked) 6
+                      :else 7)]
+      (with-redefs [rand-int (constantly 0)]
+        (doseq [[index boundary] (map-indexed vector (if best-score [1.5 3] [1.5]))]
+          (with-redefs [rand (constantly (- (/ boundary total) 0.001))]
+            (is (= (nth members index) (draw))))
+          (with-redefs [rand (constantly (+ (/ boundary total) 0.001))]
+            (is (= (nth members (inc index)) (draw)))))))))
+
+(deftest evolve-defaults-with-partial-selection-options
+  (doseq [scheme [:ranked :ranked-tournament]
+          extra [{} {:solutions 2} {:carry-over 2}]]
+    (let [final-population (atom nil)
+          options (merge {:selection-scheme scheme
+                          :monitors [(fn [members _] (reset! final-population members))]}
+                         extra)
+          solutions (nature/evolve [0] 1 3 1 (constantly 0) [first] [identity] options)]
+      (is (= (get extra :solutions 1) (count solutions)))
+      (is (= (get extra :carry-over 1) (count (filter #(pos? (:age %)) @final-population)))))))
 
 (deftest fresh-distinct-contestants-per-draw
   (let [members (population [1 2 3 4])

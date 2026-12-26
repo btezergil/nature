@@ -61,8 +61,8 @@
                (every? int? [genome-length population-size generations])
                (fn? fitness-function))]}
    (selection/validate-options population-size options)
-   (let [solutions (max 1 (:solutions options))
-         carry-over (max 1 (:carry-over options))
+   (let [solutions (max 1 (get options :solutions 1))
+         carry-over (max 1 (get options :carry-over 1))
          monitors (:monitors options)]
      (loop [population (io/build-population population-size allele-set genome-length fitness-function)
             current-generation 0]
