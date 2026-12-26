@@ -53,6 +53,22 @@ These five pieces of information are how nature models an individual.
 In this case, the individual we see above is the best solution nature found to our given problem after executing all of the generations we specified.
 Now, how do we solve problems of our own?
 
+### Parent selection
+
+Pass `:selection-scheme` in the options map of `evolve`, `evolve-with-sequence-generator`
+or `evolve-cooperatively`. Cooperative evolution selects separately within each species.
+
+- `:fitness-proportional` (default) uses the existing fitness weights.
+- `:ranked` draws with weights 1 through N, highest fitness first in preference.
+- `:ranked-tournament` samples distinct contestants uniformly for each parent and
+  draws with weights 1, 2, 4, ... from worst to best. Set `:tournament-size`
+  from 2 through population size. The default is 3 (best wins with probability 4/7).
+
+Ties share the mean weight of their positions. Both rank schemes accept finite negative
+and zero scores, draw uniformly for equal fitness and preserve the original scores.
+The two parent draws are independent. Initial all-zero retries apply only to
+fitness-proportional selection.
+
 The core of nature's functionality lies within the `evolve` function.
 
 ```clojure
